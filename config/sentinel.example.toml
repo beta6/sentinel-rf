@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ==============================================================================
+# Sentinel RF - Example Configuration (Debian / Raspberry Pi OS)
+# Required permissions in production: chmod 600 (or 640 root:sentinel)
+# Supported RF Band: STRICTLY 2.4 GHz ONLY (2400 - 2484 MHz, Channels 1-13/14)
+# ==============================================================================
+
+# Unique identifier included in every outbound alert (useful for multi-sensor deployments)
+node_id = "sentinel-rpi-24ghz"
+
+# Logging verbosity: DEBUG, INFO, WARNING, ERROR, or CRITICAL
+log_level = "INFO"
+
+[wifi]
+# Any Linux Wi-Fi interface whose driver supports nl80211 monitor mode:
+# Examples: wlan1, wlx00c0ca..., ath9k_htc, mt76, rt2800usb, rtw88, rtl8812au, etc.
+interface = "wlan1"
+
+# Fixed 2.4 GHz IEEE 802.11 channel to monitor for Deauth / Disassoc attacks (1 to 13)
+channel = 6
+# Channel 14 (2484 MHz) is restricted by regulatory domain; keep false unless legally permitted
+allow_channel_14 = false
+
+# Automatically switch the Wi-Fi card into monitor mode on startup and restore on exit
+auto_enable_monitor = true
+restore_interface_on_exit = true
+
+# Sliding time window (in seconds) and frame count thresholds for attack detection
+window_seconds = 10.0
+deauth_threshold = 15       # Unicast (targeted client/AP) Deauth/Disassoc threshold
+broadcast_threshold = 5     # Broadcast (ff:ff:ff:ff:ff:ff) flood threshold
+
+# Optional list of your own AP BSSIDs to protect (empty list = monitor all BSSIDs on the channel)
+protected_bssids = []
+# Maximum concurrent BSSID/client pairs tracked in RAM (protects Raspberry Pi from MAC-flood OOM)
+max_tracked_sources = 256
+
+[jamming]
+# Enable Layer-1 RF Jamming detection via USB dongle strictly in the 2.4 GHz band
+enabled = true
+
+# Supported 2.4 GHz USB dongle backends:
+#   - "auto"                 : Auto-discover USB hardware (HackRF, Ubertooth, USB Serial 2.4G, USB Wi-Fi)
+#   - "hackrf"               : HackRF One USB SDR (hackrf_sweep locked strictly to 2400:2484 MHz)
+#   - "ubertooth"            : Ubertooth One USB 2.4 GHz analyzer (ubertooth-specan 2402-2480 MHz)
+#   - "rtlsdr_downconverter" : RTL-SDR USB + 2.4 GHz MMDS downconverter (requires downconverter_lo_mhz)
+#   - "serial_rssi"          : 2.4 GHz USB Serial scanner (ESP32 / nRF24L01+ / CC2500 / RF Explorer on /dev/ttyUSB0)
+#   - "nl80211_survey"       : Secondary USB Wi-Fi dongle measuring 2.4 GHz noise floor dBm & CCA busy ratio
+#   - "simulated"            : Deterministic synthetic 2.4 GHz sweep source for testing
+backend = "auto"
+
+# Optional Linux device path (e.g., "/dev/ttyUSB0" for serial_rssi) or interface (e.g., "wlan2" for nl80211_survey)
+# usb_device = "/dev/ttyUSB0"
+serial_baudrate = 115200
+
+# Local Oscillator offset in MHz ONLY when using an RTL-SDR paired with a 2.4 GHz downconverter (e.g., 1998.0)
+downconverter_lo_mhz = 0.0
+
+# Polling interval and statistical DSP detection parameters
+poll_interval_seconds = 1.5
+noise_floor_threshold_dbm = -55.0
+snr_anomaly_margin_db = 18.0
+wideband_ratio_threshold = 0.40
+channel_busy_threshold = 0.88
+consecutive_sweeps_required = 3
+ema_alpha = 0.08
+
+[alerts]
+# Minimum cooldown (seconds) between identical alerts to prevent Telegram 429 bans or Android spam
+cooldown_seconds = 60.0
+# Bounded background notification queue size (prevents unbounded RAM growth during internet outages)
+queue_maxsize = 64
+# Per-request HTTPS / SMTP network timeout in seconds
+http_timeout_seconds = 8.0
+
+# 1. Telegram Bot API (Official Telegram app on Android - create bot via @BotFather)
+[alerts.telegram]
+enabled = false
+# Recommended: inject secret via SENTINEL_TELEGRAM_BOT_TOKEN in /etc/sentinel/sentinel.env
+bot_token = ""
+chat_id = ""
+
+# 2. Android Method #1: ntfy (Free open-source ntfy app on Google Play / F-Droid, zero signup)
+[alerts.ntfy]
+enabled = false
+server_url = "https://ntfy.sh"
+# Subscribe to this exact unpredictable secret topic name inside the Android ntfy app
+# Can also be injected via SENTINEL_NTFY_TOPIC and SENTINEL_NTFY_TOKEN
+topic = ""
+priority = "urgent"
+allow_insecure_local_http = false
+
+# 3. Android Method #2: Discord Webhook (Official Discord Android app with push notifications)
+[alerts.discord]
+enabled = false
+# Recommended: inject secret via SENTINEL_DISCORD_WEBHOOK_URL
+webhook_url = ""
+
+# 4. Android Method #3: Secure SMTP Email via STARTTLS/TLS (Gmail / Thunderbird / K-9 Mail on Android)
+[alerts.smtp_email]
+enabled = false
+smtp_host = "smtp.gmail.com"
+smtp_port = 587
+username = ""
+# Recommended: inject App Password via SENTINEL_SMTP_PASSWORD
+password = ""
+sender = ""
+recipient = ""
+use_implicit_tls = false

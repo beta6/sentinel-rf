@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ==============================================================================
+# Defensive .dockerignore preventing local secrets, git history, and caches
+# from leaking into the Docker build context.
+# ==============================================================================
+
+.git
+.gitignore
+.venv
+venv
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# Never allow real local credentials or production TOML configs into an image layer
+*.env
+.env*
+config/*.toml
+!config/sentinel.example.toml

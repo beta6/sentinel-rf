@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ==============================================================================
+# Hardened Docker Compose deployment for Sentinel RF on Debian / Raspberry Pi
+# ==============================================================================
+
+services:
+  sentinel-rf:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        INSTALL_USB_SDR_TOOLS: "true"
+    image: sentinel-rf:1.0.0
+    container_name: sentinel-rf
+    restart: unless-stopped
+
+    # Required so the container accesses physical host nl80211 Wi-Fi interfaces (e.g., wlan1)
+    network_mode: host
+
+    # Run with capability-bounded UID 0 so `iw`, `ip`, and raw AF_PACKET sockets hold
+    # effective CAP_NET_RAW and CAP_NET_ADMIN while dropping ALL other root capabilities
+    user: "0:0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+
+    # Immutable container root filesystem with small RAM-backed /tmp
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+
+    # Low-resource ceilings tailored for Raspberry Pi Zero 2 W / Pi 3B+ / Pi 4
+    mem_limit: 128m
+    cpus: 0.50
+
+    # Inject Telegram / Android notification secrets from a chmod 600 host env file
+    env_file:
+      - /etc/sentinel/sentinel.env
+
+    volumes:
+      - /etc/sentinel/sentinel.toml:/etc/sentinel/sentinel.toml:ro
+
+    # Uncomment the device mapping matching your 2.4 GHz USB RF jamming dongle:
+    # devices:
+    #   - /dev/bus/usb:/dev/bus/usb           # HackRF One, Ubertooth One, or RTL-SDR + 2.4G Downconverter
+    #   - /dev/ttyUSB0:/dev/ttyUSB0           # 2.4 GHz USB Serial scanner (ESP32 / nRF24L01+ / RF Explorer)

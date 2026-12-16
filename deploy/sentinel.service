@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Hardened systemd unit for Sentinel RF on Debian 13 (Trixie) / Raspberry Pi OS
+
+[Unit]
+Description=Sentinel RF - 2.4 GHz Wi-Fi Deauth & USB Jamming IDS (Raspberry Pi)
+# Use network.target (NOT network-online.target) so local RF monitoring starts immediately
+# without stalling behind NetworkManager-wait-online or systemd-networkd-wait-online timeouts.
+After=network.target systemd-udevd.service
+Wants=network.target
+
+[Service]
+# Type=simple marks the unit active as soon as sentinel-rf execs, preventing systemd start
+# timeouts on Raspberry Pi SD cards while Scapy, NumPy, and USB Wi-Fi firmware initialize.
+Type=simple
+
+# Run under a dedicated unprivileged system account rather than root
+User=sentinel
+Group=sentinel
+# plugdev = USB SDRs (/dev/bus/usb), dialout = USB serial (/dev/ttyUSB*), netdev = wireless devices
+SupplementaryGroups=plugdev dialout netdev
+
+# Managed writable state/cache/runtime directories for User=sentinel inside ProtectSystem=strict
+WorkingDirectory=/var/lib/sentinel
+StateDirectory=sentinel
+StateDirectoryMode=0750
+CacheDirectory=sentinel
+CacheDirectoryMode=0750
+RuntimeDirectory=sentinel
+RuntimeDirectoryMode=0750
+
+# Explicit accessible HOME & XDG paths prevent Scapy 2.6 + Python 3.13 PermissionError under ProtectHome=yes
+Environment="HOME=/var/lib/sentinel"
+Environment="XDG_CACHE_HOME=/var/cache/sentinel"
+Environment="XDG_CONFIG_HOME=/var/lib/sentinel/.config"
+Environment="PYTHONUNBUFFERED=1"
+Environment="OPENBLAS_NUM_THREADS=1"
+Environment="OMP_NUM_THREADS=1"
+EnvironmentFile=-/etc/sentinel/sentinel.env
+
+ExecStart=/opt/sentinel/venv/bin/sentinel-rf --config /etc/sentinel/sentinel.toml
+
+Restart=on-failure
+RestartSec=5
+
+# Principle of Least Privilege: grant ONLY raw packet capture and nl80211 interface control
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+NoNewPrivileges=yes
+
+# Resource ceilings and filesystem sandboxing tailored for Raspberry Pi boards
+# Note: Do NOT enable PrivateDevices=yes, as /dev/bus/usb and /dev/ttyUSB* are required for 2.4 GHz USB dongles.
+# Nice=5 yields CPU scheduling priority smoothly without choking single-core Python startup imports.
+MemoryMax=256M
+Nice=5
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

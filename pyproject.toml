@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Build and package metadata for Sentinel RF (Python 3.13+)
+
+[build-system]
+requires = ["setuptools>=70.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinel-rf"
+version = "1.0.0"
+description = "Lightweight 2.4 GHz Wi-Fi Deauthentication & USB RF Jamming IDS for Debian / Raspberry Pi"
+readme = "README.md"
+requires-python = ">=3.13"
+license = { file = "LICENSE" }
+authors = [
+    { name = "Sentinel Security Engineering" }
+]
+keywords = ["wifi", "deauth", "jamming", "scapy", "2.4ghz", "raspberry-pi", "ids", "security"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: No Input/Output (Daemon)",
+    "Intended Audience :: System Administrators",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: System :: Networking :: Monitoring",
+]
+dependencies = [
+    "scapy>=2.6.0",
+    "numpy>=2.0.0",
+    "requests>=2.31.0",
+]
+
+[project.optional-dependencies]
+serial = ["pyserial>=3.5"]
+systemd = ["sdnotify>=0.3.2"]
+
+[project.scripts]
+sentinel-rf = "sentinel.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.unittest]
+start-directory = "tests"
+pattern = "test_*.py"
